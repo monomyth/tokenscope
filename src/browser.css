@@ -1,0 +1,128 @@
+#browser-state {
+  color: var(--mint);
+  font: 11px var(--mono);
+  padding: 4px 8px;
+  border: 1px solid #29584f;
+  background: #102924;
+  border-radius: 6px;
+}
+#browser-state.gpu-error {
+  color: var(--amber);
+  background: #31261b;
+  border-color: #664421;
+}
+#browser-state:disabled {
+  opacity: 1;
+}
+#web-setup {
+  display: grid;
+  gap: 15px;
+}
+#web-setup p {
+  font-size: 13.5px;
+}
+#web-setup .problem {
+  color: #ffb59d;
+}
+.web-model,
+.web-model div,
+.web-device {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.web-model,
+.web-device {
+  justify-content: space-between;
+}
+.web-model svg {
+  color: var(--mint);
+}
+.web-model code {
+  font-size: 12px;
+  color: var(--sub);
+}
+.web-device select {
+  max-width: 72%;
+  font-size: 13px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: #1b2631;
+  padding: 8px;
+}
+#web-speed {
+  font-size: 12px !important;
+}
+.web-file {
+  display: block;
+  position: relative;
+  overflow: hidden;
+  text-align: center;
+  color: #b9d6e1;
+  font-size: 13px;
+  cursor: pointer;
+}
+.web-file input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+  width: 100%;
+}
+#web-progress {
+  width: 100%;
+  height: 9px;
+  accent-color: var(--mint);
+}
+.pages-site .live-empty {
+  min-height: 85%;
+}
+.pages-site [data-value='systems']:not([aria-pressed='true']) {
+  color: #91e5d2;
+}
+@media (max-width: 1240px) and (min-width: 901px) {
+  .pages-site .model-btn {
+    display: none;
+  }
+  .pages-site nav {
+    gap: 17px;
+  }
+}
+@media (max-width: 900px) {
+  .pages-site nav {
+    gap: 0;
+    justify-content: space-between;
+  }
+}
+@media (max-width: 720px) {
+  .pages-site nav svg {
+    display: none;
+  }
+  .pages-site nav button {
+    font-size: 11px;
+  }
+  .pages-site .console-title {
+    flex-wrap: wrap;
+    gap: 7px;
+  }
+  .pages-site #browser-state {
+    font-size: 10px;
+  }
+  .pages-site #live-run {
+    font-size: 12px;
+    padding: 0 9px;
+  }
+}
+@media (max-width: 410px) {
+  .pages-site nav button {
+    font-size: 10.5px;
+  }
+  .pages-site header {
+    padding-inline: 10px;
+  }
+  .pages-site #live-run {
+    max-width: 87px;
+    line-height: 1.3;
+    white-space: normal;
+  }
+}

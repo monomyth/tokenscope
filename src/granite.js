@@ -157,7 +157,7 @@ function gCleanup() {
   document.body.classList.remove('inside-granite');
 }
 function openGranite(turn = null) {
-  if (!isLiveHost || labState.id === 'vision') return;
+  if (!usingGranite() || labState.id === 'vision') return;
   const r = runState();
   const changed = liveLab.lens !== 'granite';
   liveLab.lens = 'granite';
@@ -249,11 +249,14 @@ function gDisplay(f, r) {
     selector.replaceChildren(...calls.map((e) => new Option('Call ' + e.turn + ' · ' + e.purpose, e.turn)));
   }
   if (selected) selector.value = selected.num;
+  if (isPages) $('.g-badge').textContent = (browserLab.cpu ? 'CPU' : 'WebGPU') + ' · FP16';
   $('#g-layer').value = g.layer;
   const message =
     f.error ||
     (!r.events.length
-      ? 'Press Run to see Granite’s layers as each token arrives.'
+      ? isPages && !liveModelOK()
+        ? 'Load Granite to explore all 40 layers in your browser.'
+        : 'Press Run to see Granite’s layers as each token arrives.'
       : !selected
         ? 'Select a token'
         : 'Processing call ' + selected.num + '…');
@@ -332,6 +335,7 @@ function gRender() {
     : g.deep
       ? ' / Layer ' + (g.layer + 1)
       : '';
+  if (isPages) $('.g-badge').textContent = (browserLab.cpu ? 'CPU' : 'WebGPU') + ' · FP16';
   $('#g-layer').value = g.layer;
   $('#g-open').innerHTML = g.solo
     ? icon('back', 14) + 'Layer ' + (g.layer + 1) + ' · All heads'
@@ -508,6 +512,7 @@ Object.assign(actions, {
 });
 
 async function fetchLayer(key, pos, signal) {
+  if (isPages) return decodeLayer(new Uint16Array(await webLayer(key, signal)), pos);
   const res = await fetch('/api/frame/' + key, {
     headers: { 'X-TokenScope': '1' },
     signal: signal,
@@ -519,8 +524,9 @@ async function fetchLayer(key, pos, signal) {
         ? 'Full frame expired. The 40-layer overview and head peaks are retained. Rerun to capture fresh coordinates.'
         : 'Unable to load the layer.',
     );
-  const u = new Uint16Array(await res.arrayBuffer());
-
+  return decodeLayer(new Uint16Array(await res.arrayBuffer()), pos);
+}
+function decodeLayer(u, pos) {
   if (u.length !== 13312 + 40 * (pos + 1)) throw Error('Mismatched layer dimensions.');
   const v = new Float32Array(u.length);
   for (let i = 0; i < u.length; i++) v[i] = halfTable[u[i]];

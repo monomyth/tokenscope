@@ -1,16 +1,40 @@
 # TokenScope
 
-**[Open the interactive demo](https://monomyth.github.io/tokenscope/)** · [Download the standalone HTML](https://raw.githubusercontent.com/monomyth/tokenscope/main/index.html) · [Run Granite locally](#run-granite-locally)
+**[Run Granite in your browser](https://monomyth.github.io/tokenscope/#systems/agents/layers)** · **[Compare two runs](https://monomyth.github.io/tokenscope/#systems/agents/compare)** · [TinyStories demo](https://monomyth.github.io/tokenscope/) · [Native Mac setup](#run-granite-locally)
 
-Watch a transformer predict its next token in 3D. Pick a layer, inspect attention heads and change the network to see which predictions move. The browser demo includes TinyStories 260K and runs entirely on your device.
+Explore a real transformer in 3D. Trace a token, inspect its attention, or turn off a head, layer or neuron and see whether the model changes its next decision.
+
+## Granite on GitHub Pages
+
+No installation, account, API key or local server is required. The page runs the model on your device. Choose **Granite**, then **Load Granite**. The first download is **2.1 GB** from [IBM’s Granite 4.1 3B GGUF repository](https://huggingface.co/ibm-granite/granite-4.1-3b-GGUF). Allow several GB of free memory. For a lightweight introduction, [TinyStories](https://monomyth.github.io/tokenscope/) runs immediately without that download.
+
+1. **[Open Compare](https://monomyth.github.io/tokenscope/#systems/agents/compare)** and leave layer 31 disabled in B. Confirm **Download 2.1 GB & run pair**. The viewer runs two fresh passes using the same task, budget and starting inventory.
+2. Look for the first changed tool call. Compare the text with the inventory state. In testing, B reported that the parcel was verified even though it skipped the inspection tool.
+3. Choose **First split** to inspect both 3D networks at the first changed token. Orbit either side, open a layer and select a head. **Restore all** clears the preset. Choose a different head or neuron and run again.
+4. **[Open Layers](https://monomyth.github.io/tokenscope/#systems/agents/layers)** for a single run. Each generation step captures 40 layers with 40 attention heads, 2,560 output coordinates and 8,192 gated values per layer. Scrub a token or export a layer CSV.
+
+The browser uses WebGPU when available. A slower WebAssembly SIMD CPU backend is included. On the test Mac the CPU took about a second per generated token. Long tasks can take several minutes. Use a recent desktop browser with WebGL2 for 3D. Low-memory devices may be unable to load the model.
+
+The page requests weights only after confirmation. It checks each 16 MiB part against the pinned checkpoint and caches verified parts when storage permits. To release memory, click the compute badge above the task and choose **Unload model**. The same menu lets you clear cached parts. You may also choose an existing matching Q4_K_M file. Prompts, activations, generated code and inventory state stay in the browser. The page serves code from GitHub Pages and fetches weights directly from Hugging Face.
+
+**Browser limits.** The worker supports 1,536 context tokens and a 512 MiB rolling buffer for full activation frames. Layer summaries stay in the run timeline after raw frames expire. The browser’s Retrieval tab uses word overlap. The native host additionally supports Nomic embeddings and LLaVA image analysis. Browser and native floating-point operations can yield different tokens. Both run real inference and use the same Granite checkpoint.
+
+### Develop the static viewer
+
+Run `node build.mjs` and `node scripts/preview.cjs`, then open [the static preview](http://127.0.0.1:4781/tokenscope/). Serve the generated page alongside the `web/` directory. The worker, WebGPU shaders and CPU module are separate files, so opening the HTML directly from disk uses the standalone TinyStories mode.
+
+- The checked-in CPU module builds from `web/matmul.c` with `CC=clang scripts/wasm.sh` using a Clang distribution with WebAssembly support. No runtime compiler is needed.
+- `node tests/pages.cjs` checks the hosted interface and opt-in boundary. With Playwright available, set `GRANITE_GGUF` to a matching file or set `TEST_DOWNLOAD=1` to exercise the full public download and comparison. Set `PAGES_URL` to the deployed URL for production checks. Set `PLAYWRIGHT_PATH` if Playwright is outside the project.
+- The [pinned model](https://huggingface.co/ibm-granite/granite-4.1-3b-GGUF/blob/ab4701481089b58a082ef63cc1cee738887293ff/granite-4.1-3b-Q4_K_M.gguf) has SHA-256 `662b0626cd58f443baea23559b469df6576a81d349649c59413b36a9fb32eb29`. The repository contains the chunk checksums and no Granite weights or recorded run archives.
 
 [![Explore a TinyStories forward pass in 3D](preview.png)](https://monomyth.github.io/tokenscope/)
 
-**Start here.** Leave the prompt at “One day, Lily saw her” and open **Experiments**. Mute layer 1, head 4. The leading prediction changes from “mom” to “friend”. [See how the experiment works](#a-first-experiment).
+**Start small.** Leave the TinyStories prompt at “One day, Lily saw her” and open **Experiments**. Mute layer 1, head 4. The leading prediction changes from “mom” to “friend”. [See how the experiment works](#a-first-experiment). [Download the standalone HTML](https://raw.githubusercontent.com/monomyth/tokenscope/main/index.html) for offline use.
 
 ## Run Granite locally
 
-For real agent decisions, tool calls, measured Granite layers and [side-by-side comparisons](#compare-two-granite-runs), run the local host on an Apple silicon Mac. The hosted demo provides TinyStories and offline lessons. It has no access to models or files on your Mac.
+The native host is optional. On an Apple silicon Mac it uses a private llama.cpp Metal build with an 8,192-token context, larger frame cache and additional local models. The following setup and localhost links apply to the native version.
+
 
 ### First-time setup
 
@@ -146,7 +170,7 @@ With the host running, `ANGLE=metal node tests/live.cjs` runs the live browser s
 
 ## Standalone TinyStories viewer
 
-Open [index.html](index.html) directly to use TinyStories and the earlier algorithm lessons without the server. This file includes the small model, tokenizer, renderer and fonts. Its **Systems** page labels its offline examples and links to the live host. The larger Ollama models require the live host.
+Open [index.html](index.html) directly to use TinyStories and the earlier algorithm lessons without the server. This file includes the small model, tokenizer, renderer and fonts. Its **Systems** page labels its offline examples and links to the live host. The GitHub Pages version adds browser-based Granite through the separate web worker.
 
 ## Explore the 3D scene
 
@@ -160,7 +184,7 @@ The views use Three.js r184 and WebGL2. The Flow scene batches the network into 
 
 ## Offline reference lessons
 
-Select **Systems**, pick a lesson and step through it with the arrow keys. To compare outcomes, go to the last step and change a setting. The examples below run independently of TinyStories. Each has its own algorithm and state. No external model, code runner, network service or robot is contacted.
+Select **Lessons** on GitHub Pages or **Systems** in the standalone file, pick a lesson and step through it with the arrow keys. To compare outcomes, go to the last step and change a setting. The examples below run independently of TinyStories. Each has its own algorithm and state. No external model, code runner, network service or robot is contacted.
 
 | Lesson | Experiment |
 | --- | --- |

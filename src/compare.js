@@ -63,7 +63,7 @@ function compareInfo() {
       '<h3>What is disabled?</h3><p>Each head supplies 64 values. Its switch sets those values to zero before the output projection. A neuron is one of 8,192 gated feed-forward values, indexed from 0. Its switch sets that coordinate to zero before the down projection. Disabling a whole layer removes both updates, so its input passes through unchanged.</p>' +
       '<p>Granite still computes attention probabilities for muted heads. Those probabilities are visible before muting. The measured output shows the effect of the mask. Red marks disabled components in B. The weights on disk never change.</p>' +
       '<h3>Reading the differences</h3><p>Choose a call or click a 3D stack. Both sides use the same camera and scale. Tokens align by call number and generated step. After a split the contexts can differ. A blank means there is no corresponding token. Tool comparisons include names, arguments, turn order and results. The host reports the actual inventory even if the model claims otherwise.</p>' +
-      '<p>The bars compare RMS magnitudes in 128 groups of 20 residual coordinates per layer. The inspector compares individual FP16 values. Peak shift jumps to the largest probability change among identical chosen tokens with an identical prefix. The unit pp means percentage points. Full frames can expire from the host’s 1.5 GiB cache. Save pair exports the run summaries and edits.</p>',
+      '<p>The bars compare RMS magnitudes in 128 groups of 20 residual coordinates per layer. The inspector compares individual FP16 values. Peak shift jumps to the largest probability change among identical chosen tokens with an identical prefix. The unit pp means percentage points. Full frames can expire from the rolling cache. Save pair exports the run summaries and edits.</p>',
   );
 }
 function compareSpec() {
@@ -222,8 +222,8 @@ async function runPair() {
       const body = { ...p.spec, edits: side ? p.spec.edits : [] };
       try {
         await streamRun(body, controller, (line) => {
-          if (!line.trim() || controller.signal.aborted) return;
-          const e = JSON.parse(line);
+          if ((typeof line === 'string' && !line.trim()) || controller.signal.aborted) return;
+          const e = typeof line === 'string' ? JSON.parse(line) : line;
           record.events.push(e);
           queuePair(ui);
           return e.event;
@@ -523,15 +523,17 @@ function updateEditor(ui) {
   const notice = $('#edit-notice');
   notice.classList.toggle('pending', !!dirty);
   notice.textContent =
-    !liveModelOK() && liveLab.status !== 'Checking'
-      ? 'Local model unavailable. Check the TokenScope host.'
-      : dirty
-        ? 'Changes pending. Run pair to update both sides.'
-        : liveLab.abort
-          ? 'Running ' + (ui.busy === 0 ? 'A · baseline' : 'B · edited') + ' on this Mac…'
-          : !mask.length
-            ? 'No edits. Both runs will use the same model.'
-            : mask.length + ' disabled in B · weights unchanged';
+    isPages && !liveModelOK()
+      ? 'Load Granite to compare on this device. The first download is 2.1 GB.'
+      : !liveModelOK() && liveLab.status !== 'Checking'
+        ? 'Local model unavailable. Check the TokenScope host.'
+        : dirty
+          ? 'Changes pending. Run pair to update both sides.'
+          : liveLab.abort
+            ? 'Running ' + (ui.busy === 0 ? 'A · baseline' : 'B · edited') + ' on this device…'
+            : !mask.length
+              ? 'No edits. Both runs will use the same model.'
+              : mask.length + ' disabled in B · weights unchanged';
   $('#edit-chips').innerHTML = mask
     .map(
       (e, i) =>
@@ -762,9 +764,7 @@ function compareOutcome(ui, record, i) {
     el._out = null;
     desc.innerHTML =
       '<p class="pair-wait">' +
-      (i
-        ? 'Select what to disable, then inspect the result.'
-        : 'Press Run pair to test the original model first.') +
+      (i ? 'Select what to disable, then inspect the result.' : 'Run pair tests the original model first.') +
       '</p>';
     return;
   }

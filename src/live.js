@@ -54,6 +54,11 @@ function modelName() {
 }
 function liveInfo() {
   if (liveLab.lens === 'compare') return compareInfo();
+  if (isPages)
+    return dialog(
+      'Granite in this browser',
+      '<p>Load the verified 2.1 GB Granite checkpoint directly from IBM on Hugging Face or choose an existing file. A dedicated worker runs every token on WebGPU or your CPU. The browser may cache the weights. Prompts and in-memory runs stay on your device.</p><h3>Explore a run</h3><p>Choose Layers before Run, or click a stack in Events. The stack displays 40 layers with 40 heads each. Pick a head to inspect its strongest attention links and 64 output values. The activations come from the very pass that generated the displayed token.</p><p>Drag to orbit, scroll to zoom and use the left and right arrows to navigate tokens. The full frames are rounded to FP16, with a 512 MiB rolling cache. Older tokens retain their layer summaries. The browser has a 1,536-token context.</p><h3>Compare</h3><p>Use Run pair to run the same task with and without your selected changes. The browser executes only built-in tools, including an in-memory inventory, numeric tests and a word-overlap search. Generated code is displayed only. There is no physical robot connection.</p><p>Use the compute badge above the prompt to unload weights or clear cached chunks. Browser arithmetic can produce different text and tool choices from the native Metal decoder.</p>',
+    );
   dialog(
     'Live model runs',
     '<p>The Rust host runs the installed Granite weights locally through a measured llama.cpp decoder. The Events graph shows model turns and tool calls. Vision uses a separate model through Ollama.</p><h3>Inside Granite</h3><p>Choose Layers before Run, or click a model stack or zoom into it. The 40 plates show RMS magnitude in 128 groups of 20 output values. Select SwiGLU for groups of 64 gated values. Each plate’s lower five rows show the strongest attention weight of each head. Select a layer to see the signed activations for that step.</p><p>The last input position produces the displayed prediction. The first step uses the final prompt token. Each later step uses the preceding generated token. The full attention chart includes system messages, role markers, tool data and earlier generated tokens. The eight KV groups share keys and values among five heads each.</p><p>Each capture comes from the same computation as its logits. Data is rounded to FP16. The host keeps up to 1.5 GiB of recent full frames in memory. Older tokens retain per-layer summaries. Save trace includes those summaries. Layer CSV exports one complete layer for a selected token. These are numerical measurements, not a transcript of thoughts.</p>' +
@@ -93,6 +98,7 @@ function leaveLive() {
   $('.model-btn').title = 'About this model';
 }
 function liveModelOK() {
+  if (isPages) return browserLab.status === 'ready';
   const m = liveLab.modelList;
   return (
     !!m &&
@@ -101,6 +107,11 @@ function liveModelOK() {
   );
 }
 async function checkHost() {
+  if (isPages) {
+    connectBrowser();
+    redrawBrowser();
+    return;
+  }
   try {
     const res = await fetch('/api/status', { cache: 'no-store', signal: AbortSignal.timeout(7000) });
     if (!res.ok) throw Error('Not connected');
@@ -140,6 +151,7 @@ function renderLive() {
   $('#systems').innerHTML =
     '<section class="workspace live-work"><div class="topic-tabs">' +
     Object.entries(systemTopics)
+      .filter(([key]) => !isPages || key !== 'vision')
       .map(
         ([key, title]) =>
           '<button data-do="live-topic" data-value="' +
@@ -154,6 +166,7 @@ function renderLive() {
     '</div><section class="console"><div class="console-title"><label for="live-query" class="eyebrow">Task</label><button data-do="live-example" class="link">' +
     icon('reset', 14) +
     'Reset example</button>' +
+    (isPages ? '<button id="browser-state" data-do="web-setup">Checking device…</button>' : '') +
     (id === 'agents'
       ? '<label class="number">Stock <input id="live-stock" type="number" min="0" max="1000" value="' +
         r.stock +
@@ -279,7 +292,17 @@ function updateRunButton() {
   const r = runState(),
     busy = !!liveLab.abort;
   b.disabled = !busy && (!liveModelOK() || !r.prompt.trim() || (labState.id === 'vision' && !r.image));
-  const title = busy ? 'Stop' : liveLab.lens === 'compare' ? 'Run pair' : 'Run';
+  const loading = isPages && browserLab.status === 'loading';
+  if (isPages && !busy) b.disabled = browserLab.status === 'cold' || !r.prompt.trim();
+  const title = busy
+    ? 'Stop'
+    : loading
+      ? 'Loading ' + Math.floor((browserLab.bytes / browserLab.size) * 100) + '%'
+      : isPages && !liveModelOK()
+        ? 'Load Granite'
+        : liveLab.lens === 'compare'
+          ? 'Run pair'
+          : 'Run';
   if (b.dataset.label !== title) {
     b.innerHTML = icon(busy ? 'pause' : 'play', 16) + title;
     b.dataset.label = title;
@@ -301,6 +324,7 @@ function queueLive() {
   });
 }
 async function streamRun(body, control, take) {
+  if (isPages) return webRun(body, control, take);
   let last;
   const res = await fetch('/api/run', {
     method: 'POST',
@@ -327,6 +351,10 @@ async function streamRun(body, control, take) {
   }
 }
 async function startLive() {
+  if (isPages && !liveModelOK()) {
+    webSetup(true);
+    return;
+  }
   if (liveLab.lens === 'compare' && liveLab.abort) return cancelPair();
   if (liveLab.abort) {
     stopLocalRun();
@@ -354,8 +382,8 @@ async function startLive() {
   if (id === 'vision') body.image = r.image;
   paintLive();
   const take = async (line) => {
-    if (!line.trim()) return;
-    const event = JSON.parse(line);
+    if (typeof line === 'string' && !line.trim()) return;
+    const event = typeof line === 'string' ? JSON.parse(line) : line;
     r.events.push(event);
     if (r.follow) r.pos = r.events.length - 1;
     // A burst of NDJSON may contain multiple token frames. In Layers mode,
@@ -510,6 +538,14 @@ function renderObservation(c) {
   return '<code>' + esc(JSON.stringify(r, null, 2)) + '</code>';
 }
 function traceLog(f, r) {
+  if (isPages && !f.started && !f.error && !liveModelOK())
+    return (
+      '<div class="live-empty">' +
+      icon('layers', 26) +
+      '<h3>Run Granite on this device</h3><p>Load IBM’s 2.1 GB model once to generate tokens and inspect the 40 layers. No account or installation needed.</p><p>Try Compare to disable a layer, head or neuron. Your prompts stay in this browser.</p><button class="link" data-do="web-setup">Model options ' +
+      icon('right', 14) +
+      '</button></div>'
+    );
   if (!f.started && !f.error) {
     return (
       '<div class="live-empty">' +
@@ -656,11 +692,16 @@ function paintLive() {
     token = f.lastToken;
   updateRunButton();
   const online = liveModelOK();
-  $('#local-badge').innerHTML = online
-    ? '<span class="live"><i></i>' + (busy ? 'Streaming' : 'Local') + '</span>'
-    : '<button data-do="live-retry" class="link">' +
-      (liveLab.status === 'Checking' ? 'Checking…' : 'Retry connection') +
-      '</button>';
+  $('#local-badge').innerHTML =
+    isPages && !online
+      ? '<span class="counter">Browser inference</span>'
+      : online
+        ? '<span class="live"><i></i>' +
+          (busy ? 'Streaming' : isPages ? (browserLab.cpu ? 'CPU' : 'WebGPU') : 'Local') +
+          '</span>'
+        : '<button data-do="live-retry" class="link">' +
+          (liveLab.status === 'Checking' ? 'Checking…' : 'Retry connection') +
+          '</button>';
   $('#live-metrics').innerHTML = [
     ['Turns', f.turns.length],
     ['Tool calls', f.calls],
@@ -697,9 +738,11 @@ function paintLive() {
           ? labState.id === 'vision'
             ? 'Drag to orbit · Select a node to inspect'
             : 'Drag to orbit · Click or zoom into a Granite call'
-          : liveLab.status === 'Checking'
-            ? 'Checking local runtime…'
-            : 'Model unavailable · Check your local Ollama models') +
+          : isPages
+            ? 'Granite 4.1 · Loads only when you choose'
+            : liveLab.status === 'Checking'
+              ? 'Checking local runtime…'
+              : 'Model unavailable · Check your local Ollama models') +
         '</small>';
     liveLab.scene.show(f, liveLab.lens, (busy && r.follow) || !!liveLab.replay);
   }

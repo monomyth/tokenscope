@@ -694,7 +694,12 @@ function render() {
   if (s.view !== 'lab' && scan.busy) haltScan();
   document
     .querySelectorAll('nav button')
-    .forEach((b) => b.setAttribute('aria-pressed', b.dataset.value === s.view));
+    .forEach((b) =>
+      b.setAttribute(
+        'aria-pressed',
+        b.dataset.value === (s.view === 'systems' && lessonOnly ? 'lessons' : s.view),
+      ),
+    );
   $('#network').hidden = s.view === 'systems';
   $('#systems').hidden = s.view !== 'systems';
   if (s.view === 'systems') {

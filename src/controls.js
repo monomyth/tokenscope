@@ -145,11 +145,16 @@ function move(dir) {
 }
 function setView(view) {
   if (s.view === 'systems') {
-    if (isLiveHost) leaveLive();
+    if (usingGranite()) leaveLive();
     stopSystems();
     labState.arm?.dispose();
     labState.arm = null;
     $('#systems').replaceChildren();
+  }
+  if (isPages) {
+    lessonOnly = view === 'lessons';
+    if (lessonOnly) view = 'systems';
+    if (!lessonOnly && view === 'systems' && labState.id === 'vision') labState.id = 'agents';
   }
   if (view !== 'model') {
     stopOrbit();
@@ -157,7 +162,12 @@ function setView(view) {
   }
   if (s.focus) focusMode();
   s.view = view;
-  if (isLiveHost) history.replaceState(null, '', view === 'systems' ? '#systems/' + labState.id : '#' + view);
+  if (isLiveHost || isPages)
+    history.replaceState(
+      null,
+      '',
+      view === 'systems' ? (lessonOnly ? '#lessons/' : '#systems/') + labState.id : '#' + view,
+    );
   if (view !== 'model') s.lens = 'flow';
   if (view !== 'model') s.open = false;
   syncView();
@@ -244,7 +254,7 @@ const actions = {
   undo,
   close: () => modal.close(),
   about: () => {
-    if (s.view === 'systems' && isLiveHost) {
+    if (s.view === 'systems' && usingGranite()) {
       liveInfo();
       return;
     }
@@ -253,7 +263,7 @@ const actions = {
   },
   guide: () => (s.view === 'systems' ? sysHelp() : guide()),
   keys: () => {
-    if (s.view === 'systems' && isLiveHost) {
+    if (s.view === 'systems' && usingGranite()) {
       liveInfo();
       return;
     }
@@ -396,5 +406,3 @@ document.addEventListener('keydown', (e) => {
   } else return;
   e.preventDefault();
 });
-loadPrompt(examples[0]);
-render();

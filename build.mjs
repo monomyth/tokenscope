@@ -17,7 +17,9 @@ const css = (
   '\n' +
   read('src/granite.css') +
   '\n' +
-  read('src/compare.css')
+  read('src/compare.css') +
+  '\n' +
+  read('src/browser.css')
 ).replace(
   /url\((geist(?:-mono)?)\)/g,
   (_, font) => 'url(data:font/woff2;base64,' + read('fonts/' + font + '.woff2', 'base64') + ')',
@@ -38,6 +40,7 @@ const script = [
   'granite3d',
   'granite',
   'compare',
+  'browser',
   'systems',
 ]
   .map((name) => read('src/' + name + '.js'))

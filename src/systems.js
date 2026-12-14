@@ -8,7 +8,15 @@ const systemTopics = {
   vision: 'Vision',
   training: 'Training',
 };
-const labState = { id: 'reasoning', settings: {}, pos: 0, run: null, playing: false, timer: null, arm: null };
+const labState = {
+  id: isPages ? 'agents' : 'reasoning',
+  settings: {},
+  pos: 0,
+  run: null,
+  playing: false,
+  timer: null,
+  arm: null,
+};
 const systemConfig = () => (labState.settings[labState.id] ??= { choice: 0, alt: 0 });
 function stopSystems() {
   clearTimeout(labState.timer);
@@ -16,7 +24,7 @@ function stopSystems() {
   if ($('#lab-player')) $('#lab-player').innerHTML = labPlayer();
 }
 function systemKey(e, k) {
-  if (isLiveHost) {
+  if (usingGranite()) {
     if (liveKey(k)) e.preventDefault();
     return;
   }
@@ -107,7 +115,7 @@ function labChoice(items, key) {
   );
 }
 function renderSystems() {
-  if (isLiveHost) {
+  if (usingGranite()) {
     renderLive();
     return;
   }
@@ -139,7 +147,7 @@ function renderSystems() {
     '<div class="offline-note">Offline example · No model connected ' +
     (location.protocol === 'file:'
       ? '<a href="' + liveOrigin + '/#systems/' + id + '">Open live Systems ↗</a>'
-      : '<a href="https://github.com/monomyth/tokenscope#run-granite-locally">Run Granite locally ↗</a>') +
+      : '<a href="#systems/agents/compare">Explore Granite ↗</a>') +
     '</div>' +
     '<div class="lesson-intro"><div class="eyebrow">' +
     run.type +
@@ -231,7 +239,7 @@ function showStep(i, smooth = true) {
   } else $('#diagram').innerHTML = drawLesson(l.id, step.draw);
 }
 function sysHelp() {
-  if (isLiveHost) {
+  if (usingGranite()) {
     liveInfo();
     return;
   }
@@ -256,6 +264,7 @@ Object.assign(actions, {
   topic: (id) => {
     labState.id = id;
     labState.pos = 0;
+    if (isPages) history.replaceState(null, '', '#lessons/' + id);
     renderSystems();
   },
   'sys-play': systemPlay,
@@ -571,11 +580,21 @@ function drawLesson(id, d) {
 // Bookmark a lesson by name. Location fragments never include prompt data.
 function openLessonFragment() {
   const [section, id, detail] = location.hash.slice(1).split('/');
+  if (
+    isPages &&
+    (section === 'lessons' || (section === 'systems' && id === 'vision')) &&
+    Object.hasOwn(systemTopics, id)
+  ) {
+    stop();
+    labState.id = id;
+    setView('lessons');
+    return;
+  }
   if (section === 'systems' && Object.hasOwn(systemTopics, id)) {
     stop();
     labState.id = id;
     labState.pos = 0;
-    if (isLiveHost)
+    if (isLiveHost || isPages)
       liveLab.lens =
         id === 'vision'
           ? 'route'
@@ -587,6 +606,8 @@ function openLessonFragment() {
     setView('systems');
   }
 }
+loadPrompt(examples[0]);
+render();
 window.addEventListener('hashchange', openLessonFragment);
 if (isLiveHost && !location.hash) setView('systems');
 else openLessonFragment();

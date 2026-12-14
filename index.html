@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0b0e13">
-<meta name="description" content="Trace a token through a real five-layer transformer, inspect attention, and test what changes when you mute a head. Runs offline.">
+<meta name="description" content="Explore TinyStories and Granite in 3D. Compare real model runs side by side, inspect attention and switch off layers, heads or neurons.">
 <title>TokenScope · TinyStories 260K</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230c1115'/%3E%3Cpath stroke='%2363f0ce' fill='none' stroke-width='2' d='m4 10 10-5v17L4 27zM11 10l10-5v17l-10 5zm7 0 10-5v17l-10 5z'/%3E%3C/svg%3E">
 <style>@font-face {
@@ -4751,6 +4751,135 @@ button.g-mark {
   }
   #pair-summary .link {
     font-size: 11px;
+  }
+}
+
+#browser-state {
+  color: var(--mint);
+  font: 11px var(--mono);
+  padding: 4px 8px;
+  border: 1px solid #29584f;
+  background: #102924;
+  border-radius: 6px;
+}
+#browser-state.gpu-error {
+  color: var(--amber);
+  background: #31261b;
+  border-color: #664421;
+}
+#browser-state:disabled {
+  opacity: 1;
+}
+#web-setup {
+  display: grid;
+  gap: 15px;
+}
+#web-setup p {
+  font-size: 13.5px;
+}
+#web-setup .problem {
+  color: #ffb59d;
+}
+.web-model,
+.web-model div,
+.web-device {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.web-model,
+.web-device {
+  justify-content: space-between;
+}
+.web-model svg {
+  color: var(--mint);
+}
+.web-model code {
+  font-size: 12px;
+  color: var(--sub);
+}
+.web-device select {
+  max-width: 72%;
+  font-size: 13px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: #1b2631;
+  padding: 8px;
+}
+#web-speed {
+  font-size: 12px !important;
+}
+.web-file {
+  display: block;
+  position: relative;
+  overflow: hidden;
+  text-align: center;
+  color: #b9d6e1;
+  font-size: 13px;
+  cursor: pointer;
+}
+.web-file input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+  width: 100%;
+}
+#web-progress {
+  width: 100%;
+  height: 9px;
+  accent-color: var(--mint);
+}
+.pages-site .live-empty {
+  min-height: 85%;
+}
+.pages-site [data-value='systems']:not([aria-pressed='true']) {
+  color: #91e5d2;
+}
+@media (max-width: 1240px) and (min-width: 901px) {
+  .pages-site .model-btn {
+    display: none;
+  }
+  .pages-site nav {
+    gap: 17px;
+  }
+}
+@media (max-width: 900px) {
+  .pages-site nav {
+    gap: 0;
+    justify-content: space-between;
+  }
+}
+@media (max-width: 720px) {
+  .pages-site nav svg {
+    display: none;
+  }
+  .pages-site nav button {
+    font-size: 11px;
+  }
+  .pages-site .console-title {
+    flex-wrap: wrap;
+    gap: 7px;
+  }
+  .pages-site #browser-state {
+    font-size: 10px;
+  }
+  .pages-site #live-run {
+    font-size: 12px;
+    padding: 0 9px;
+  }
+}
+@media (max-width: 410px) {
+  .pages-site nav button {
+    font-size: 10.5px;
+  }
+  .pages-site header {
+    padding-inline: 10px;
+  }
+  .pages-site #live-run {
+    max-width: 87px;
+    line-height: 1.3;
+    white-space: normal;
   }
 }
 </style>
@@ -11878,7 +12007,12 @@ function render() {
   if (s.view !== 'lab' && scan.busy) haltScan();
   document
     .querySelectorAll('nav button')
-    .forEach((b) => b.setAttribute('aria-pressed', b.dataset.value === s.view));
+    .forEach((b) =>
+      b.setAttribute(
+        'aria-pressed',
+        b.dataset.value === (s.view === 'systems' && lessonOnly ? 'lessons' : s.view),
+      ),
+    );
   $('#network').hidden = s.view === 'systems';
   $('#systems').hidden = s.view !== 'systems';
   if (s.view === 'systems') {
@@ -13680,11 +13814,16 @@ function move(dir) {
 }
 function setView(view) {
   if (s.view === 'systems') {
-    if (isLiveHost) leaveLive();
+    if (usingGranite()) leaveLive();
     stopSystems();
     labState.arm?.dispose();
     labState.arm = null;
     $('#systems').replaceChildren();
+  }
+  if (isPages) {
+    lessonOnly = view === 'lessons';
+    if (lessonOnly) view = 'systems';
+    if (!lessonOnly && view === 'systems' && labState.id === 'vision') labState.id = 'agents';
   }
   if (view !== 'model') {
     stopOrbit();
@@ -13692,7 +13831,12 @@ function setView(view) {
   }
   if (s.focus) focusMode();
   s.view = view;
-  if (isLiveHost) history.replaceState(null, '', view === 'systems' ? '#systems/' + labState.id : '#' + view);
+  if (isLiveHost || isPages)
+    history.replaceState(
+      null,
+      '',
+      view === 'systems' ? (lessonOnly ? '#lessons/' : '#systems/') + labState.id : '#' + view,
+    );
   if (view !== 'model') s.lens = 'flow';
   if (view !== 'model') s.open = false;
   syncView();
@@ -13779,7 +13923,7 @@ const actions = {
   undo,
   close: () => modal.close(),
   about: () => {
-    if (s.view === 'systems' && isLiveHost) {
+    if (s.view === 'systems' && usingGranite()) {
       liveInfo();
       return;
     }
@@ -13788,7 +13932,7 @@ const actions = {
   },
   guide: () => (s.view === 'systems' ? sysHelp() : guide()),
   keys: () => {
-    if (s.view === 'systems' && isLiveHost) {
+    if (s.view === 'systems' && usingGranite()) {
       liveInfo();
       return;
     }
@@ -13931,8 +14075,6 @@ document.addEventListener('keydown', (e) => {
   } else return;
   e.preventDefault();
 });
-loadPrompt(examples[0]);
-render();
 
 // Spatial event graph. Geometry encodes the observable Ollama protocol.
 // No core, curve or particle purports to be a transformer's hidden state.
@@ -14561,6 +14703,11 @@ function modelName() {
 }
 function liveInfo() {
   if (liveLab.lens === 'compare') return compareInfo();
+  if (isPages)
+    return dialog(
+      'Granite in this browser',
+      '<p>Load the verified 2.1 GB Granite checkpoint directly from IBM on Hugging Face or choose an existing file. A dedicated worker runs every token on WebGPU or your CPU. The browser may cache the weights. Prompts and in-memory runs stay on your device.</p><h3>Explore a run</h3><p>Choose Layers before Run, or click a stack in Events. The stack displays 40 layers with 40 heads each. Pick a head to inspect its strongest attention links and 64 output values. The activations come from the very pass that generated the displayed token.</p><p>Drag to orbit, scroll to zoom and use the left and right arrows to navigate tokens. The full frames are rounded to FP16, with a 512 MiB rolling cache. Older tokens retain their layer summaries. The browser has a 1,536-token context.</p><h3>Compare</h3><p>Use Run pair to run the same task with and without your selected changes. The browser executes only built-in tools, including an in-memory inventory, numeric tests and a word-overlap search. Generated code is displayed only. There is no physical robot connection.</p><p>Use the compute badge above the prompt to unload weights or clear cached chunks. Browser arithmetic can produce different text and tool choices from the native Metal decoder.</p>',
+    );
   dialog(
     'Live model runs',
     '<p>The Rust host runs the installed Granite weights locally through a measured llama.cpp decoder. The Events graph shows model turns and tool calls. Vision uses a separate model through Ollama.</p><h3>Inside Granite</h3><p>Choose Layers before Run, or click a model stack or zoom into it. The 40 plates show RMS magnitude in 128 groups of 20 output values. Select SwiGLU for groups of 64 gated values. Each plate’s lower five rows show the strongest attention weight of each head. Select a layer to see the signed activations for that step.</p><p>The last input position produces the displayed prediction. The first step uses the final prompt token. Each later step uses the preceding generated token. The full attention chart includes system messages, role markers, tool data and earlier generated tokens. The eight KV groups share keys and values among five heads each.</p><p>Each capture comes from the same computation as its logits. Data is rounded to FP16. The host keeps up to 1.5 GiB of recent full frames in memory. Older tokens retain per-layer summaries. Save trace includes those summaries. Layer CSV exports one complete layer for a selected token. These are numerical measurements, not a transcript of thoughts.</p>' +
@@ -14600,6 +14747,7 @@ function leaveLive() {
   $('.model-btn').title = 'About this model';
 }
 function liveModelOK() {
+  if (isPages) return browserLab.status === 'ready';
   const m = liveLab.modelList;
   return (
     !!m &&
@@ -14608,6 +14756,11 @@ function liveModelOK() {
   );
 }
 async function checkHost() {
+  if (isPages) {
+    connectBrowser();
+    redrawBrowser();
+    return;
+  }
   try {
     const res = await fetch('/api/status', { cache: 'no-store', signal: AbortSignal.timeout(7000) });
     if (!res.ok) throw Error('Not connected');
@@ -14647,6 +14800,7 @@ function renderLive() {
   $('#systems').innerHTML =
     '<section class="workspace live-work"><div class="topic-tabs">' +
     Object.entries(systemTopics)
+      .filter(([key]) => !isPages || key !== 'vision')
       .map(
         ([key, title]) =>
           '<button data-do="live-topic" data-value="' +
@@ -14661,6 +14815,7 @@ function renderLive() {
     '</div><section class="console"><div class="console-title"><label for="live-query" class="eyebrow">Task</label><button data-do="live-example" class="link">' +
     icon('reset', 14) +
     'Reset example</button>' +
+    (isPages ? '<button id="browser-state" data-do="web-setup">Checking device…</button>' : '') +
     (id === 'agents'
       ? '<label class="number">Stock <input id="live-stock" type="number" min="0" max="1000" value="' +
         r.stock +
@@ -14786,7 +14941,17 @@ function updateRunButton() {
   const r = runState(),
     busy = !!liveLab.abort;
   b.disabled = !busy && (!liveModelOK() || !r.prompt.trim() || (labState.id === 'vision' && !r.image));
-  const title = busy ? 'Stop' : liveLab.lens === 'compare' ? 'Run pair' : 'Run';
+  const loading = isPages && browserLab.status === 'loading';
+  if (isPages && !busy) b.disabled = browserLab.status === 'cold' || !r.prompt.trim();
+  const title = busy
+    ? 'Stop'
+    : loading
+      ? 'Loading ' + Math.floor((browserLab.bytes / browserLab.size) * 100) + '%'
+      : isPages && !liveModelOK()
+        ? 'Load Granite'
+        : liveLab.lens === 'compare'
+          ? 'Run pair'
+          : 'Run';
   if (b.dataset.label !== title) {
     b.innerHTML = icon(busy ? 'pause' : 'play', 16) + title;
     b.dataset.label = title;
@@ -14808,6 +14973,7 @@ function queueLive() {
   });
 }
 async function streamRun(body, control, take) {
+  if (isPages) return webRun(body, control, take);
   let last;
   const res = await fetch('/api/run', {
     method: 'POST',
@@ -14834,6 +15000,10 @@ async function streamRun(body, control, take) {
   }
 }
 async function startLive() {
+  if (isPages && !liveModelOK()) {
+    webSetup(true);
+    return;
+  }
   if (liveLab.lens === 'compare' && liveLab.abort) return cancelPair();
   if (liveLab.abort) {
     stopLocalRun();
@@ -14861,8 +15031,8 @@ async function startLive() {
   if (id === 'vision') body.image = r.image;
   paintLive();
   const take = async (line) => {
-    if (!line.trim()) return;
-    const event = JSON.parse(line);
+    if (typeof line === 'string' && !line.trim()) return;
+    const event = typeof line === 'string' ? JSON.parse(line) : line;
     r.events.push(event);
     if (r.follow) r.pos = r.events.length - 1;
     // A burst of NDJSON may contain multiple token frames. In Layers mode,
@@ -15017,6 +15187,14 @@ function renderObservation(c) {
   return '<code>' + esc(JSON.stringify(r, null, 2)) + '</code>';
 }
 function traceLog(f, r) {
+  if (isPages && !f.started && !f.error && !liveModelOK())
+    return (
+      '<div class="live-empty">' +
+      icon('layers', 26) +
+      '<h3>Run Granite on this device</h3><p>Load IBM’s 2.1 GB model once to generate tokens and inspect the 40 layers. No account or installation needed.</p><p>Try Compare to disable a layer, head or neuron. Your prompts stay in this browser.</p><button class="link" data-do="web-setup">Model options ' +
+      icon('right', 14) +
+      '</button></div>'
+    );
   if (!f.started && !f.error) {
     return (
       '<div class="live-empty">' +
@@ -15163,11 +15341,16 @@ function paintLive() {
     token = f.lastToken;
   updateRunButton();
   const online = liveModelOK();
-  $('#local-badge').innerHTML = online
-    ? '<span class="live"><i></i>' + (busy ? 'Streaming' : 'Local') + '</span>'
-    : '<button data-do="live-retry" class="link">' +
-      (liveLab.status === 'Checking' ? 'Checking…' : 'Retry connection') +
-      '</button>';
+  $('#local-badge').innerHTML =
+    isPages && !online
+      ? '<span class="counter">Browser inference</span>'
+      : online
+        ? '<span class="live"><i></i>' +
+          (busy ? 'Streaming' : isPages ? (browserLab.cpu ? 'CPU' : 'WebGPU') : 'Local') +
+          '</span>'
+        : '<button data-do="live-retry" class="link">' +
+          (liveLab.status === 'Checking' ? 'Checking…' : 'Retry connection') +
+          '</button>';
   $('#live-metrics').innerHTML = [
     ['Turns', f.turns.length],
     ['Tool calls', f.calls],
@@ -15204,9 +15387,11 @@ function paintLive() {
           ? labState.id === 'vision'
             ? 'Drag to orbit · Select a node to inspect'
             : 'Drag to orbit · Click or zoom into a Granite call'
-          : liveLab.status === 'Checking'
-            ? 'Checking local runtime…'
-            : 'Model unavailable · Check your local Ollama models') +
+          : isPages
+            ? 'Granite 4.1 · Loads only when you choose'
+            : liveLab.status === 'Checking'
+              ? 'Checking local runtime…'
+              : 'Model unavailable · Check your local Ollama models') +
         '</small>';
     liveLab.scene.show(f, liveLab.lens, (busy && r.follow) || !!liveLab.replay);
   }
@@ -16290,7 +16475,7 @@ function gCleanup() {
   document.body.classList.remove('inside-granite');
 }
 function openGranite(turn = null) {
-  if (!isLiveHost || labState.id === 'vision') return;
+  if (!usingGranite() || labState.id === 'vision') return;
   const r = runState();
   const changed = liveLab.lens !== 'granite';
   liveLab.lens = 'granite';
@@ -16382,11 +16567,14 @@ function gDisplay(f, r) {
     selector.replaceChildren(...calls.map((e) => new Option('Call ' + e.turn + ' · ' + e.purpose, e.turn)));
   }
   if (selected) selector.value = selected.num;
+  if (isPages) $('.g-badge').textContent = (browserLab.cpu ? 'CPU' : 'WebGPU') + ' · FP16';
   $('#g-layer').value = g.layer;
   const message =
     f.error ||
     (!r.events.length
-      ? 'Press Run to see Granite’s layers as each token arrives.'
+      ? isPages && !liveModelOK()
+        ? 'Load Granite to explore all 40 layers in your browser.'
+        : 'Press Run to see Granite’s layers as each token arrives.'
       : !selected
         ? 'Select a token'
         : 'Processing call ' + selected.num + '…');
@@ -16465,6 +16653,7 @@ function gRender() {
     : g.deep
       ? ' / Layer ' + (g.layer + 1)
       : '';
+  if (isPages) $('.g-badge').textContent = (browserLab.cpu ? 'CPU' : 'WebGPU') + ' · FP16';
   $('#g-layer').value = g.layer;
   $('#g-open').innerHTML = g.solo
     ? icon('back', 14) + 'Layer ' + (g.layer + 1) + ' · All heads'
@@ -16641,6 +16830,7 @@ Object.assign(actions, {
 });
 
 async function fetchLayer(key, pos, signal) {
+  if (isPages) return decodeLayer(new Uint16Array(await webLayer(key, signal)), pos);
   const res = await fetch('/api/frame/' + key, {
     headers: { 'X-TokenScope': '1' },
     signal: signal,
@@ -16652,8 +16842,9 @@ async function fetchLayer(key, pos, signal) {
         ? 'Full frame expired. The 40-layer overview and head peaks are retained. Rerun to capture fresh coordinates.'
         : 'Unable to load the layer.',
     );
-  const u = new Uint16Array(await res.arrayBuffer());
-
+  return decodeLayer(new Uint16Array(await res.arrayBuffer()), pos);
+}
+function decodeLayer(u, pos) {
   if (u.length !== 13312 + 40 * (pos + 1)) throw Error('Mismatched layer dimensions.');
   const v = new Float32Array(u.length);
   for (let i = 0; i < u.length; i++) v[i] = halfTable[u[i]];
@@ -16731,7 +16922,7 @@ function compareInfo() {
       '<h3>What is disabled?</h3><p>Each head supplies 64 values. Its switch sets those values to zero before the output projection. A neuron is one of 8,192 gated feed-forward values, indexed from 0. Its switch sets that coordinate to zero before the down projection. Disabling a whole layer removes both updates, so its input passes through unchanged.</p>' +
       '<p>Granite still computes attention probabilities for muted heads. Those probabilities are visible before muting. The measured output shows the effect of the mask. Red marks disabled components in B. The weights on disk never change.</p>' +
       '<h3>Reading the differences</h3><p>Choose a call or click a 3D stack. Both sides use the same camera and scale. Tokens align by call number and generated step. After a split the contexts can differ. A blank means there is no corresponding token. Tool comparisons include names, arguments, turn order and results. The host reports the actual inventory even if the model claims otherwise.</p>' +
-      '<p>The bars compare RMS magnitudes in 128 groups of 20 residual coordinates per layer. The inspector compares individual FP16 values. Peak shift jumps to the largest probability change among identical chosen tokens with an identical prefix. The unit pp means percentage points. Full frames can expire from the host’s 1.5 GiB cache. Save pair exports the run summaries and edits.</p>',
+      '<p>The bars compare RMS magnitudes in 128 groups of 20 residual coordinates per layer. The inspector compares individual FP16 values. Peak shift jumps to the largest probability change among identical chosen tokens with an identical prefix. The unit pp means percentage points. Full frames can expire from the rolling cache. Save pair exports the run summaries and edits.</p>',
   );
 }
 function compareSpec() {
@@ -16890,8 +17081,8 @@ async function runPair() {
       const body = { ...p.spec, edits: side ? p.spec.edits : [] };
       try {
         await streamRun(body, controller, (line) => {
-          if (!line.trim() || controller.signal.aborted) return;
-          const e = JSON.parse(line);
+          if ((typeof line === 'string' && !line.trim()) || controller.signal.aborted) return;
+          const e = typeof line === 'string' ? JSON.parse(line) : line;
           record.events.push(e);
           queuePair(ui);
           return e.event;
@@ -17191,15 +17382,17 @@ function updateEditor(ui) {
   const notice = $('#edit-notice');
   notice.classList.toggle('pending', !!dirty);
   notice.textContent =
-    !liveModelOK() && liveLab.status !== 'Checking'
-      ? 'Local model unavailable. Check the TokenScope host.'
-      : dirty
-        ? 'Changes pending. Run pair to update both sides.'
-        : liveLab.abort
-          ? 'Running ' + (ui.busy === 0 ? 'A · baseline' : 'B · edited') + ' on this Mac…'
-          : !mask.length
-            ? 'No edits. Both runs will use the same model.'
-            : mask.length + ' disabled in B · weights unchanged';
+    isPages && !liveModelOK()
+      ? 'Load Granite to compare on this device. The first download is 2.1 GB.'
+      : !liveModelOK() && liveLab.status !== 'Checking'
+        ? 'Local model unavailable. Check the TokenScope host.'
+        : dirty
+          ? 'Changes pending. Run pair to update both sides.'
+          : liveLab.abort
+            ? 'Running ' + (ui.busy === 0 ? 'A · baseline' : 'B · edited') + ' on this device…'
+            : !mask.length
+              ? 'No edits. Both runs will use the same model.'
+              : mask.length + ' disabled in B · weights unchanged';
   $('#edit-chips').innerHTML = mask
     .map(
       (e, i) =>
@@ -17430,9 +17623,7 @@ function compareOutcome(ui, record, i) {
     el._out = null;
     desc.innerHTML =
       '<p class="pair-wait">' +
-      (i
-        ? 'Select what to disable, then inspect the result.'
-        : 'Press Run pair to test the original model first.') +
+      (i ? 'Select what to disable, then inspect the result.' : 'Run pair tests the original model first.') +
       '</p>';
     return;
   }
@@ -17798,6 +17989,330 @@ Object.assign(actions, {
   },
 });
 
+// On a static site Granite is an opt-in download. All inference, including
+// intervention runs and tool handling, happens inside a dedicated worker.
+const browserLab = {
+  worker: null,
+  status: 'cold',
+  gpu: false,
+  cpu: false,
+  available: 0,
+  total: 126,
+  bytes: 0,
+  size: 2099501664,
+  requests: new Map(),
+  seq: 0,
+  job: null,
+  error: '',
+  resume: null,
+  reading: '',
+};
+const isPages = /^https?:$/.test(location.protocol) && !isLiveHost;
+let lessonOnly = false;
+const usingGranite = () => isLiveHost || (isPages && !lessonOnly);
+function redrawBrowser() {
+  if (!isPages || !$('#live-run')) return;
+  paintLive();
+  const b = browserLab,
+    pill = $('#browser-state');
+  if (pill) {
+    const saved = b.available === b.total;
+    const progress = b.status === 'loading' ? Math.floor((b.bytes / b.size) * 100) : 0;
+    pill.classList.toggle('gpu-ready', b.status === 'ready');
+    pill.classList.toggle('gpu-error', b.status === 'error');
+    pill.textContent =
+      b.status === 'ready'
+        ? (b.cpu ? 'CPU' : 'WebGPU') + ' · ' + (b.reading || 'On device')
+        : b.status === 'error'
+          ? 'Load failed · Retry'
+          : b.status === 'loading'
+            ? 'Loading ' + progress + '%'
+            : b.status === 'cold'
+              ? 'Checking device…'
+              : (b.cpu ? 'CPU' : 'WebGPU') + ' · ' + (saved ? 'Cached' : '2.1 GB');
+    pill.disabled = !!liveLab.abort;
+  }
+}
+function loadProgress() {
+  const b = browserLab;
+  for (const el of [$('#web-progress'), $('#web-load')]) {
+    if (!el) continue;
+    el.hidden = b.status !== 'loading';
+    if (el.tagName === 'PROGRESS') el.value = b.bytes / b.size;
+    else
+      el.textContent =
+        (b.bytes / 1e6).toFixed(0) + ' / 2,100 MB · ' + Math.floor((100 * b.bytes) / b.size) + '%';
+  }
+  redrawBrowser();
+}
+function disposeBrowser() {
+  const b = browserLab;
+  b.worker?.terminate();
+  b.worker = null;
+  for (const r of b.requests.values()) r.reject(Error('Granite unloaded.'));
+  b.requests.clear();
+  if (b.job) b.job.reject(Error('Granite unloaded.'));
+  b.job = null;
+  b.reading = '';
+  b.resume = null;
+  b.bytes = 0;
+  b.status = 'cold';
+}
+function modelError(message) {
+  const b = browserLab;
+  disposeBrowser();
+  b.status = 'error';
+  b.error = message;
+  if ($('#live-run')) webSetup(false);
+  redrawBrowser();
+}
+function connectBrowser() {
+  const b = browserLab;
+  if (b.worker) return;
+  let worker;
+  try {
+    worker = b.worker = new Worker(new URL('./web/worker.js', document.baseURI));
+  } catch (e) {
+    modelError(e.message);
+    return;
+  }
+  worker.onerror = (e) => modelError(e.message || 'Unable to load the Granite worker.');
+  worker.onmessage = ({ data: d }) => {
+    if (worker !== b.worker) return;
+    switch (d.type) {
+      case 'available':
+        b.gpu = d.gpu;
+        b.cpu = !d.gpu;
+        b.available = d.available;
+        b.total = d.total;
+        b.status = 'available';
+        if ($('#web-setup') && modal.open) webSetup(!!b.resume);
+        redrawBrowser();
+        return;
+      case 'loading':
+        b.bytes = d.bytes;
+        loadProgress();
+        return;
+      case 'cleared':
+        b.available = 0;
+        b.status = 'available';
+        webSetup(false);
+        redrawBrowser();
+        return;
+      case 'ready': {
+        b.status = 'ready';
+        b.error = '';
+        const resume = b.resume;
+        b.resume = null;
+        if ($('#web-setup') && modal.open) modal.close();
+        redrawBrowser();
+        if (
+          resume &&
+          $('#live-run') &&
+          labState.id === resume.topic &&
+          liveLab.lens === resume.lens &&
+          runState().prompt === resume.prompt &&
+          JSON.stringify(pairState().draft) === resume.edits
+        )
+          startLive();
+        else toast('Granite loaded · ' + (b.cpu ? 'CPU' : 'WebGPU'));
+        return;
+      }
+    }
+    if (d.type === 'failure' && (d.source === 'load' || d.source === 'check' || d.source === 'clear')) {
+      modelError(d.message);
+      return;
+    }
+    if (b.requests.has(d.id)) {
+      const entry = b.requests.get(d.id);
+      b.requests.delete(d.id);
+      if (d.type === 'frame') entry.resolve(d.layer);
+      else entry.reject(Error(d.message));
+      return;
+    }
+    const job = b.job;
+    if (!job || job.id !== d.id) return;
+    if (d.type === 'progress') {
+      b.reading = d.message;
+      const pill = $('#browser-state');
+      if (pill) pill.textContent = d.message;
+      return;
+    }
+    if (d.type === 'event') {
+      if (b.reading && d.data.event === 'delta') {
+        b.reading = '';
+        const pill = $('#browser-state');
+        if (pill) pill.textContent = b.cpu ? 'CPU · On device' : 'WebGPU · On device';
+      }
+      job.queue = job.queue.then(() => (job.signal.aborted ? undefined : job.take(d.data))).catch(job.reject);
+    } else {
+      b.job = null;
+      b.reading = '';
+      job.queue.then(() => (d.type === 'failure' ? job.reject(Error(d.message)) : job.resolve()));
+    }
+  };
+  worker.postMessage({ type: 'check' });
+}
+function webSetup(run = false) {
+  const b = browserLab,
+    loading = b.status === 'loading',
+    ready = b.status === 'ready',
+    cached = b.available === b.total;
+  if (!loading)
+    b.resume = run
+      ? {
+          topic: labState.id,
+          lens: liveLab.lens,
+          prompt: runState().prompt,
+          edits: JSON.stringify(pairState().draft),
+        }
+      : null;
+  const action = run ? (liveLab.lens === 'compare' ? ' & run pair' : ' & run') : '';
+  const err = b.error ? '<p class="problem">' + esc(b.error) + '</p>' : '';
+  dialog(
+    'Granite in your browser',
+    '<div id="web-setup"><div class="web-model"><div>' +
+      icon('layers', 20) +
+      '<strong>Granite 4.1 3B</strong></div><code>Q4_K_M</code></div>' +
+      err +
+      '<p>Prompts, tool calls and activations stay on this device. The model needs several GB of free memory. The lightweight TinyStories viewer remains available without loading Granite.</p>' +
+      (ready
+        ? '<p>Running on ' +
+          (b.cpu ? 'the CPU using WebAssembly' : 'WebGPU') +
+          '. Unloading releases memory and expires full layer details. The cache can be cleared separately.</p><button class="outline" data-do="web-unload">Unload model</button>'
+        : loading
+          ? '<p>Checking each part against IBM’s checkpoint as it loads. Close this panel to keep loading in the background.</p><progress id="web-progress" max="1"></progress><p id="web-load"></p><button class="outline" data-do="web-unload">Cancel loading</button>'
+          : b.status === 'cold'
+            ? '<p>Checking browser support…</p>'
+            : '<p>' +
+              (cached
+                ? 'The checkpoint is in the browser cache. Missing or invalid parts will be fetched again.'
+                : 'The browser downloads the <a href="https://huggingface.co/ibm-granite/granite-4.1-3b-GGUF" target="_blank" rel="noopener">2.1 GB model from IBM on Hugging Face</a>. Verified parts are cached when storage permits.' +
+                  (b.available ? ' ' + b.available + ' of ' + b.total + ' parts already cached.' : '')) +
+              '</p>' +
+              '<label class="web-device">Compute <select id="web-backend"><option value="gpu" ' +
+              (!b.gpu ? 'disabled' : '') +
+              '>WebGPU</option><option value="cpu">WebAssembly · slower CPU</option></select></label>' +
+              '<p id="web-speed"></p><button class="primary" data-do="web-download">' +
+              (!b.worker
+                ? 'Retry device check'
+                : (cached ? 'Load cached model' : b.available ? 'Resume download' : 'Download 2.1 GB') +
+                  action) +
+              '</button>' +
+              '<label class="web-file">Choose the matching GGUF instead<input id="web-file" type="file" accept=".gguf"></label>') +
+      (!ready && !loading && b.available
+        ? '<button class="link" data-do="web-clear">Clear cached model</button>'
+        : '') +
+      '</div>',
+  );
+  if ($('#web-file')) {
+    $('#web-file').onchange = (e) => {
+      if (e.target.files[0]) beginBrowser(e.target.files[0]);
+    };
+    const el = $('#web-backend');
+    el.value = b.cpu ? 'cpu' : 'gpu';
+    el.onchange = () => {
+      b.cpu = el.value === 'cpu';
+      $('#web-speed').textContent = b.cpu
+        ? 'CPU inference can take several minutes. Start with a short prompt.'
+        : 'The browser will use your graphics processor.';
+    };
+    el.onchange();
+  }
+  if (loading) loadProgress();
+}
+function beginBrowser(file = null) {
+  const b = browserLab;
+  if (!b.worker) {
+    b.error = '';
+    b.status = 'cold';
+    connectBrowser();
+    webSetup(!!b.resume);
+    return;
+  }
+  b.error = '';
+  b.bytes = 0;
+  b.status = 'loading';
+  webSetup();
+  b.worker.postMessage({ type: 'load', file, cpu: b.cpu });
+}
+function webRun(body, controller, take) {
+  return new Promise((resolve, reject) => {
+    const b = browserLab,
+      id = ++b.seq,
+      signal = controller.signal;
+    if (b.status !== 'ready' || !b.worker || b.job) {
+      reject(Error('Load Granite before starting a run.'));
+      return;
+    }
+    const cancel = () => {
+      if (b.job?.id === id) {
+        b.worker.postMessage({ type: 'cancel', id });
+        b.job = null;
+        b.reading = '';
+        resolve();
+      }
+    };
+    signal.addEventListener('abort', cancel, { once: true });
+    b.job = {
+      id,
+      take,
+      signal,
+      queue: Promise.resolve(),
+      resolve: () => {
+        signal.removeEventListener('abort', cancel);
+        resolve();
+      },
+      reject,
+    };
+    b.worker.postMessage({ type: 'run', body, id });
+  });
+}
+function webLayer(key, signal) {
+  const b = browserLab;
+  return new Promise((resolve, reject) => {
+    if (!b.worker || b.status !== 'ready')
+      return reject(Error('Reload and run Granite again for full layer details.'));
+    const [frame, layer] = key.split('/'),
+      id = ++b.seq;
+    const abort = () => {
+      b.requests.delete(id);
+      reject(Error('Frame request cancelled'));
+    };
+    signal.addEventListener('abort', abort, { once: true });
+    b.requests.set(id, {
+      resolve: (buffer) => {
+        signal.removeEventListener('abort', abort);
+        resolve(buffer);
+      },
+      reject,
+    });
+    b.worker.postMessage({ type: 'frame', id, key: frame, layer: Number(layer) });
+  });
+}
+Object.assign(actions, {
+  'web-download': () => beginBrowser(),
+  'web-setup': () => webSetup(false),
+  'web-unload': () => {
+    disposeBrowser();
+    modal.close();
+    connectBrowser();
+    redrawBrowser();
+  },
+  'web-clear': () => browserLab.worker?.postMessage({ type: 'clear' }),
+});
+if (isPages) {
+  document.body.classList.add('pages-site');
+  const tab = $('nav [data-value=systems]');
+  tab.innerHTML = icon('layers', 16) + 'Granite';
+  tab.insertAdjacentHTML(
+    'afterend',
+    '<button data-do="view" data-value="lessons">' + icon('book', 16) + 'Lessons</button>',
+  );
+  liveDescriptions.retrieval = 'Granite can search four example policies by word overlap in your browser.';
+  $('nav [data-value=model]').innerHTML = icon('cube') + 'TinyStories';
+}
+
 const systemTopics = {
   reasoning: 'Reasoning',
   agents: 'Agents',
@@ -17808,7 +18323,15 @@ const systemTopics = {
   vision: 'Vision',
   training: 'Training',
 };
-const labState = { id: 'reasoning', settings: {}, pos: 0, run: null, playing: false, timer: null, arm: null };
+const labState = {
+  id: isPages ? 'agents' : 'reasoning',
+  settings: {},
+  pos: 0,
+  run: null,
+  playing: false,
+  timer: null,
+  arm: null,
+};
 const systemConfig = () => (labState.settings[labState.id] ??= { choice: 0, alt: 0 });
 function stopSystems() {
   clearTimeout(labState.timer);
@@ -17816,7 +18339,7 @@ function stopSystems() {
   if ($('#lab-player')) $('#lab-player').innerHTML = labPlayer();
 }
 function systemKey(e, k) {
-  if (isLiveHost) {
+  if (usingGranite()) {
     if (liveKey(k)) e.preventDefault();
     return;
   }
@@ -17907,7 +18430,7 @@ function labChoice(items, key) {
   );
 }
 function renderSystems() {
-  if (isLiveHost) {
+  if (usingGranite()) {
     renderLive();
     return;
   }
@@ -17939,7 +18462,7 @@ function renderSystems() {
     '<div class="offline-note">Offline example · No model connected ' +
     (location.protocol === 'file:'
       ? '<a href="' + liveOrigin + '/#systems/' + id + '">Open live Systems ↗</a>'
-      : '<a href="https://github.com/monomyth/tokenscope#run-granite-locally">Run Granite locally ↗</a>') +
+      : '<a href="#systems/agents/compare">Explore Granite ↗</a>') +
     '</div>' +
     '<div class="lesson-intro"><div class="eyebrow">' +
     run.type +
@@ -18031,7 +18554,7 @@ function showStep(i, smooth = true) {
   } else $('#diagram').innerHTML = drawLesson(l.id, step.draw);
 }
 function sysHelp() {
-  if (isLiveHost) {
+  if (usingGranite()) {
     liveInfo();
     return;
   }
@@ -18056,6 +18579,7 @@ Object.assign(actions, {
   topic: (id) => {
     labState.id = id;
     labState.pos = 0;
+    if (isPages) history.replaceState(null, '', '#lessons/' + id);
     renderSystems();
   },
   'sys-play': systemPlay,
@@ -18371,11 +18895,21 @@ function drawLesson(id, d) {
 // Bookmark a lesson by name. Location fragments never include prompt data.
 function openLessonFragment() {
   const [section, id, detail] = location.hash.slice(1).split('/');
+  if (
+    isPages &&
+    (section === 'lessons' || (section === 'systems' && id === 'vision')) &&
+    Object.hasOwn(systemTopics, id)
+  ) {
+    stop();
+    labState.id = id;
+    setView('lessons');
+    return;
+  }
   if (section === 'systems' && Object.hasOwn(systemTopics, id)) {
     stop();
     labState.id = id;
     labState.pos = 0;
-    if (isLiveHost)
+    if (isLiveHost || isPages)
       liveLab.lens =
         id === 'vision'
           ? 'route'
@@ -18387,6 +18921,8 @@ function openLessonFragment() {
     setView('systems');
   }
 }
+loadPrompt(examples[0]);
+render();
 window.addEventListener('hashchange', openLessonFragment);
 if (isLiveHost && !location.hash) setView('systems');
 else openLessonFragment();
