@@ -1,0 +1,12 @@
+.DS_Store
+.env
+.env.*
+*.log
+node_modules/
+__pycache__/
+*.py[cod]
+/live/target/
+*.gguf
+*.safetensors
+tokenscope-*.json
+granite-call-*.csv

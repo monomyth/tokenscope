@@ -1,0 +1,7 @@
+cmake_minimum_required(VERSION 3.20)
+project(tokenscope_granite C CXX)
+add_subdirectory("${LLAMA_SOURCE}" runtime EXCLUDE_FROM_ALL)
+add_executable(tokenscope-granite worker.cpp)
+target_include_directories(tokenscope-granite PRIVATE "${LLAMA_SOURCE}/vendor" "${LLAMA_SOURCE}/src")
+target_compile_features(tokenscope-granite PRIVATE cxx_std_17)
+target_link_libraries(tokenscope-granite PRIVATE llama)

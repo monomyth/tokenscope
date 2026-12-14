@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0e13">
+<meta name="description" content="Trace a token through a real five-layer transformer, inspect attention, and test what changes when you mute a head. Runs offline.">
+<title>TokenScope · TinyStories 260K</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230c1115'/%3E%3Cpath stroke='%2363f0ce' fill='none' stroke-width='2' d='m4 10 10-5v17L4 27zM11 10l10-5v17l-10 5zm7 0 10-5v17l-10 5z'/%3E%3C/svg%3E">
+<style>/*CSS*/</style>
+</head>
+<body>
+<header>
+  <div class="identity">
+    <div class="brand"><svg viewBox="0 0 36 36" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linejoin="round" aria-hidden="true">
+      <path d="m2 11 13-7v21L2 32z" fill="currentColor" fill-opacity=".12"/>
+      <path d="m11 11 13-7v21l-13 7z" fill="currentColor" fill-opacity=".17"/>
+      <path d="m20 11 13-7v21l-13 7z" fill="currentColor" fill-opacity=".25"/>
+    </svg>TokenScope</div>
+    <button class="model-btn" data-do="about" title="About this model"><span>TinyStories 260K</span><i data-icon="info"></i></button>
+  </div>
+  <nav aria-label="Views">
+    <button data-do="view" data-value="model"><i data-icon="cube"></i>Model<span> view</span></button>
+    <button data-do="view" data-value="attention"><i data-icon="matrix"></i>Attention</button>
+    <button data-do="view" data-value="lab"><i data-icon="flask"></i>Experiments</button>
+    <button data-do="view" data-value="systems"><i data-icon="systems"></i>Systems</button>
+  </nav>
+  <div class="resources">
+    <button data-do="guide" class="plain" aria-label="Field guide"><i data-icon="book"></i><span>Field guide</span></button>
+    <button data-do="keys" class="square" title="Keyboard shortcuts (?)" aria-label="Keyboard shortcuts"><i data-icon="keyboard"></i></button>
+  </div>
+</header>
+<main id="network">
+  <section class="workspace" aria-label="Network explorer">
+    <div id="model-top"><section id="prompt" aria-label="Prompt tokens"></section>
+    <div id="lenses" aria-label="3D views">
+      <button data-do="lens" data-value="flow"><i data-icon="layers"></i>Flow</button>
+      <button data-do="lens" data-value="heads"><i data-icon="head"></i>Heads</button>
+      <button data-do="lens" data-value="weights"><i data-icon="matrix"></i>Weights</button>
+    </div></div>
+    <div id="model-view">
+      <div class="scene">
+        <canvas id="world" tabindex="0" aria-label="Rotatable transformer. Use the seven steps below to select a stage. Enter opens the current stage."></canvas>
+        <div id="labels"></div>
+        <div id="hint" hidden></div>
+        <div id="scope"></div><div id="scene-caption" hidden></div>
+      </div>
+      <div class="view-tools">
+        <div class="micro hints"><span><i data-icon="mouse"></i>Drag to orbit</span><b>·</b><span>Scroll to zoom</span><b>·</b><span>Click to inspect</span></div>
+        <div class="tools">
+          <button class="square" data-do="orbit" aria-pressed="false" aria-label="Automatic orbit" title="Automatic orbit"><i data-icon="orbit"></i></button>
+          <div class="group">
+            <button data-do="zoom" data-value="-1" title="Zoom out (−)" aria-label="Zoom out"><i data-icon="minus"></i></button>
+            <button data-do="reset-camera" id="zoom" title="Reset view (R)">100%</button>
+            <button data-do="zoom" data-value="1" title="Zoom in (+)" aria-label="Zoom in"><i data-icon="plus"></i></button>
+          </div>
+          <button class="square" data-do="reset-camera" title="Fit to view (R)" aria-label="Fit to view"><i data-icon="fit"></i></button>
+          <button class="square" data-do="labels" title="Toggle labels (L)" aria-label="Toggle labels"><i data-icon="tag"></i></button>
+          <button class="square" data-do="focus" title="Focus mode (F)" aria-label="Focus mode"><i data-icon="expand"></i></button>
+        </div>
+      </div>
+    </div>
+    <section id="analysis" hidden></section>
+    <section id="transport" aria-label="Playback"></section>
+  </section>
+  <aside id="inspector" aria-label="Token inspector"></aside>
+</main>
+<main id="systems" hidden></main>
+<dialog id="modal" aria-labelledby="dialog-title"></dialog>
+<div id="toast" role="status" hidden></div>
+<template id="licenses"><!--LICENSES--></template>
+<script>
+'use strict';
+/*SCRIPT*/
+</script>
+</body>
+</html>
